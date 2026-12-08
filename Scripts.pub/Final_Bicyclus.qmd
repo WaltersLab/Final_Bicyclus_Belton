@@ -106,7 +106,7 @@ bike_histogram <- ggplot(Bicyclus, aes(x = days, fill = interaction(Line, Sex)))
   facet_grid(Line ~ Sex) +
   scale_fill_manual(
     values = palette_Bicyclus,
-    labels = c("ZW_male", "ZO_male","ZW_female", "ZO_female")
+    labels = c("WZ_male", "Z0_male","WZ_female", "Z0_female")
   ) +
   labs(fill = NULL) +
   theme_bicyclus
@@ -149,7 +149,7 @@ bike_boxplot <- ggplot(
   geom_boxplot(alpha = 0.7) +
   scale_fill_manual(
     values = palette_Bicyclus,
-    labels = c("ZW_male", "ZO_male","ZW_female", "ZO_female")
+    labels = c("WZ_male", "Z0_male","WZ_female", "Z0_female")
   ) +
   labs(fill = NULL) +
   theme_minimal()
@@ -216,10 +216,10 @@ survivorship_plot <- ggsurvplot(
   ylab = "Proportion Surviving",
   legend.title = "Sex & Strain",
   legend.labs = c(
-    "Male ZW",
-    "Male ZO",
-    "Female ZW",
-    "Female ZO"
+    "Male WZ",
+    "Male Z0",
+    "Female WZ",
+    "Female Z0"
   ),
   legend = "right",
   ggtheme = theme_bicyclus,
