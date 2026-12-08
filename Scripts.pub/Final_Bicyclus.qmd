@@ -1,0 +1,424 @@
+---
+title: "Final_Bicyclus"
+format: html
+editor: visual
+---
+
+# Setting up
+
+```{r}
+library(tidyverse)
+library(flexsurv)
+library(survival)
+library(survminer)
+library(kableExtra)
+library(patchwork)
+library(muhaz)
+```
+
+## Load and Clean Data
+
+### Read Data and process
+
+```{r}
+Bicyclus <- read_csv("../Input_Data/Bicyclus_longevity.csv") %>%
+  separate('Line and sex', into = c("Line", "Sex"), sep = " ") %>%
+  mutate(
+    Line = str_replace_all(Line, "'", ""),
+    Line = factor(Line),
+    Sex  = factor(Sex),
+    status = 1
+  )
+
+Bicyclus <- Bicyclus %>%
+  select(Line, Sex, days, status)
+```
+
+### Relevel so that males are the reference level for sex
+
+```{r}
+Bicyclus$Sex <- relevel(Bicyclus$Sex, ref = 'male')
+```
+
+### Custom theme(for graphics)
+
+```{r}
+theme_bicyclus <- theme_bw(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5, size = 14),
+    axis.title = element_text(face = "bold", size = 13),
+    axis.text = element_text(face = "bold", size = 11),
+    strip.text = element_text(face = "bold"),
+    legend.position = "right" 
+  )
+
+palette_Bicyclus <- c(
+  "#0072B2",  
+  "#56B4E9",
+  "darkred",  
+  "lightcoral"
+)
+```
+
+### Summary (separated by Sex)
+
+```{r}
+Bicyclus %>%
+  group_by(Sex) %>%
+  summarise(
+    n = n(),
+    mean = mean(days),
+    med = median(days),
+    sd = sd(days),
+    min = min(days),
+    max = max(days),
+    .groups = "drop"
+  )
+```
+
+### Summary (separated by Sex and Strain)
+
+```{r}
+Bicyclus %>%
+  group_by(Sex,Line) %>%
+  summarise(
+    n = n(),
+    mean = mean(days),
+    med = median(days),
+    sd = sd(days),
+    min = min(days),
+    max = max(days),
+    .groups = "drop"
+  )
+```
+
+The sample size is relatively small (74 females, 73 males).
+
+Males seem to be longer lived than females, there appears to be a strain difference in females, but not for males.
+
+# Descriptive analysis
+
+## Bicyclus histogram
+
+```{r}
+bike_histogram <- ggplot(Bicyclus, aes(x = days, fill = interaction(Line, Sex))) +
+  geom_histogram(color = "black", bins = 20) +
+  facet_grid(Line ~ Sex) +
+  scale_fill_manual(
+    values = palette_Bicyclus,
+    labels = c("ZW_male", "ZO_male","ZW_female", "ZO_female")
+  ) +
+  labs(fill = NULL) +
+  theme_bicyclus
+print(bike_histogram)
+```
+
+## Save plot as jpg
+
+```{r}
+ggsave(
+  filename = "../Results/Figures.pub/Figure_01_age_histogram.jpg",
+  plot = bike_histogram,
+  width = 180,    
+  height = 120,
+  units = "mm",
+  dpi = 300
+)
+```
+
+## Save plot as pdf
+
+```{r}
+ggsave(
+  filename = "../Results/Figures.pub/Figure_01_age_histogram.pdf",
+  plot = bike_histogram,
+  width = 180,    
+  height = 120,
+  units = "mm",
+  dpi = 300
+)
+```
+
+## Bicyclus boxplot
+
+```{r}
+bike_boxplot <- ggplot(
+  Bicyclus,
+  aes(x = Sex, y = days, fill = interaction(Line, Sex))
+) +
+  geom_boxplot(alpha = 0.7) +
+  scale_fill_manual(
+    values = palette_Bicyclus,
+    labels = c("ZW_male", "ZO_male","ZW_female", "ZO_female")
+  ) +
+  labs(fill = NULL) +
+  theme_minimal()
+
+print(bike_boxplot)
+```
+
+## Save plot as jpg
+
+```{r}
+ggsave(
+  filename = "../Results/Figures.pub/Figure_02_age_boxplot.jpg",
+  plot = bike_boxplot,
+  width = 180,    
+  height = 120,
+  units = "mm",
+  dpi = 300
+)
+```
+
+## Save plot as pdf
+
+```{r}
+ggsave(
+  filename = "../Results/Figures.pub/Figure_02_age_boxplot.pdf",
+  plot = bike_boxplot,
+  width = 180,    
+  height = 120,
+  units = "mm",
+  dpi = 300
+)
+```
+
+# Survivorship analysis
+
+## Survdiff created
+
+```{r}
+survBic <- Surv(Bicyclus$days, Bicyclus$status)
+survBic.diff <- survdiff(survBic ~ Line + Sex, data = Bicyclus)
+print(survBic.diff)
+```
+
+## Find p-value
+
+```{r}
+survBic.diff$pvalue
+```
+
+## Analyze with survfit
+
+```{r}
+Bicsurv.fit <- survfit(Surv(days) ~ Sex + Line, data = Bicyclus)
+print(Bicsurv.fit)
+```
+
+## Bicyclus Survivorship Plot
+
+```{r}
+survivorship_plot <- ggsurvplot(
+  Bicsurv.fit,
+  conf.int = FALSE,
+  xlab = "Days Since Eclosion",
+  ylab = "Proportion Surviving",
+  legend.title = "Sex & Strain",
+  legend.labs = c(
+    "Male ZW",
+    "Male ZO",
+    "Female ZW",
+    "Female ZO"
+  ),
+  legend = "right",
+  ggtheme = theme_bicyclus,
+  size = 1,
+  palette = palette_Bicyclus
+)
+
+survivorship_plot$plot <- survivorship_plot$plot +
+  theme(
+    axis.title.y = element_text(
+      margin = ggplot2::margin(r = 15)
+    )
+  )
+
+print(survivorship_plot)
+```
+
+## Save plot as jpg
+
+```{r}
+ggsave(
+  filename = "../Results/Figures.pub/Figure_03_survivorship.jpg",
+  plot = survivorship_plot$plot,
+  width = 180,    
+  height = 120,
+  units = "mm",
+  dpi = 300
+)
+```
+
+## Save plot as pdf
+
+```{r}
+ggsave(
+  filename = "../Results/Figures.pub/Figure_03_survivorship.pdf",
+  plot = survivorship_plot$plot,
+  width = 180,    
+  height = 120,
+  units = "mm",
+  dpi = 300
+)
+```
+
+# Main CoxPH Modeling
+
+```{r}
+Bicyclus$status <- 1
+bike_sex <- coxph(Surv(days, status) ~ Sex, data = Bicyclus)
+bike_strain <- coxph(Surv(days, status) ~ Line, data = Bicyclus)
+bike_sex_strain <- coxph(Surv(days, status) ~ Sex + Line, data = Bicyclus)
+bike_interaction <- coxph(Surv(days, status) ~ Sex * Line, data = Bicyclus)
+```
+
+## Sex Model
+
+```{r}
+summary(bike_sex)
+```
+
+## Strain Model
+
+```{r}
+summary(bike_strain)
+```
+
+## Sex + Strain Model
+
+```{r}
+summary(bike_sex_strain)
+```
+
+## Sex \* Strain Model
+
+```{r}
+summary(bike_interaction)
+```
+
+## ANOVA comparisons of models
+
+Add Sex to a model that already includes Strain significantly improves fit.
+
+Adding the interaction of Sex and Strain to a model that already includes Sex + Strain significantly improves fit.
+
+```{r}
+anova(bike_strain, bike_sex_strain, bike_interaction, test="LRT")
+```
+
+Add Strain to a model that already includes Sex significantly improves fit.
+
+Adding the interaction of Sex and Strain to a model that already includes Sex + Strain significantly improves fit.
+
+```{r}
+anova(bike_sex, bike_sex_strain, bike_interaction, test="LRT")
+```
+
+## Comparison via AIC
+
+```{r}
+AIC(bike_sex, bike_strain, bike_sex_strain, bike_interaction)
+```
+
+## Diagnostics for our final model (interaction model)
+
+```{r}
+inter <- cox.zph(bike_interaction)
+print(inter)
+```
+
+## Plot diagnostics
+
+```{r}
+par(mfrow = c(2,2))
+plot(inter, var="Sex", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+plot(inter, var="Line", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+plot(inter, var="Sex:Line", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+```
+
+## Save diagnostics as jpg
+
+```{r}
+jpeg(file = "../Results/Figures.pub/Figure_04_diagnostics.jpg",width = 10 ,height = 8, units = "in", res = 300)
+par(mfrow = c(2,2))
+plot(inter, var="Sex", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+plot(inter, var="Line", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+plot(inter, var="Sex:Line", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+dev.off()
+```
+
+## Save diagnostics as pdf
+
+```{r}
+pdf(file = "../Results/Figures.pub/Figure_04_diagnostics.pdf",width = 10 ,height = 8)
+par(mfrow = c(2,2))
+plot(inter, var="Sex", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+plot(inter, var="Line", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+plot(inter, var="Sex:Line", pch = 19, cex = 0.2, 
+     col = "red", xlab = "Lifespan")
+dev.off()
+```
+
+# ZO-leveled CoxPH Modeling
+
+```{r}
+Bicyclus$Line <- relevel(Bicyclus$Line, ref = 'Z0')
+```
+
+```{r}
+bike_sex_Z0 <- coxph(Surv(days, status) ~ Sex, data = Bicyclus)
+bike_strain_Z0 <- coxph(Surv(days, status) ~ Line, data = Bicyclus)
+bike_sex_strain_Z0<- coxph(Surv(days, status) ~ Sex + Line, data = Bicyclus)
+bike_interaction_Z0 <- coxph(Surv(days, status) ~ Sex * Line, data = Bicyclus)
+```
+
+## Sex Model
+
+```{r}
+summary(bike_sex_Z0)
+```
+
+## Strain Model
+
+```{r}
+summary(bike_strain_Z0)
+```
+
+## Sex + Strain Model
+
+```{r}
+summary(bike_sex_strain_Z0)
+```
+
+## Sex \* Strain Model
+
+```{r}
+summary(bike_interaction_Z0)
+```
+
+## ANOVA comparisons of models
+
+Add Sex to a model that already includes Strain significantly improves fit.
+
+Adding the interaction of Sex and Strain to a model that already includes Sex + Strain significantly improves fit.
+
+```{r}
+anova(bike_strain_Z0, bike_sex_strain_Z0, bike_interaction_Z0, test="LRT")
+```
+
+Add Strain to a model that already includes Sex significantly improves fit.
+
+Adding the interaction of Sex and Strain to a model that already includes Sex + Strain significantly improves fit.
+
+```{r}
+anova(bike_sex_Z0, bike_sex_strain_Z0, bike_interaction_Z0, test="LRT")
+```
